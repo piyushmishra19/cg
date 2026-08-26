@@ -1,0 +1,1 @@
+"""CareGate FastAPI application package."""

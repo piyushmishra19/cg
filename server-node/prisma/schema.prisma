@@ -1,0 +1,453 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  PATIENT
+  DOCTOR
+  DIAGNOSTIC_STAFF
+  PAYER_STAFF
+  ADMIN
+}
+
+enum CareJourneyStep {
+  CONSULTATION
+  TESTS_ORDERED
+  DIAGNOSTICS
+  REPORTS_READY
+  DOCTOR_REVIEW
+  TREATMENT
+}
+
+enum StepStatus {
+  COMPLETED
+  IN_PROGRESS
+  PENDING
+  BLOCKED
+}
+
+enum TestOrderStatus {
+  PENDING
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+}
+
+enum ReportStatus {
+  UPLOADED
+  PROCESSING
+  SUMMARIZED
+  REVIEWED
+}
+
+enum PriorAuthStatus {
+  DRAFT
+  PREPARING
+  VALIDATION_REQUIRED
+  READY_TO_SUBMIT
+  SUBMITTED
+  UNDER_REVIEW
+  APPROVED
+  DENIED
+  APPEAL_REQUIRED
+}
+
+enum CoordinationStage {
+  NEW_PATIENT
+  TESTS_PENDING
+  REPORTS_PENDING
+  DOCTOR_REVIEW
+  TREATMENT_PLANNING
+  INSURANCE_PENDING
+  COMPLETED
+}
+
+enum NotificationType {
+  REPORT_READY
+  DOCTOR_REVIEW
+  PA_SUBMITTED
+  PA_DOCUMENTATION_REQUIRED
+  PA_APPROVED
+  PA_DENIED
+  TEST_COMPLETED
+  GENERAL
+}
+
+enum ActivityType {
+  CONSULTATION
+  TEST_ORDERED
+  CHECK_IN
+  TEST_COMPLETED
+  REPORT_UPLOADED
+  AI_SUMMARY
+  DOCTOR_REVIEW
+  PA_CREATED
+  PA_SUBMITTED
+  PA_APPROVED
+  PA_DENIED
+  STATUS_CHANGE
+}
+
+enum Priority {
+  LOW
+  NORMAL
+  HIGH
+  URGENT
+}
+
+model User {
+  id           String   @id @default(uuid())
+  email        String   @unique
+  passwordHash String
+  firstName    String
+  lastName     String
+  role         UserRole
+  phone        String?
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  patientProfile    Patient?
+  doctorProfile     Doctor?
+  diagnosticStaff   DiagnosticStaff?
+  payerStaff        PayerStaff?
+  notifications     Notification[]
+  activityLogs      ActivityLog[]    @relation("ActivityActor")
+}
+
+model Patient {
+  id               String   @id @default(uuid())
+  userId           String   @unique
+  dateOfBirth      DateTime?
+  gender           String?
+  bloodGroup       String?
+  address          String?
+  emergencyContact String?
+  medicalHistory   String?
+  currentMedications String?
+  allergies        String?
+  coordinationStage CoordinationStage @default(NEW_PATIENT)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  user              User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  insurance         PatientInsurance[]
+  careJourneys      CareJourney[]
+  appointments      Appointment[]
+  testOrders        TestOrder[]
+  diagnosticSessions DiagnosticSession[]
+  reports           Report[]
+  priorAuthorizations PriorAuthorization[]
+  activityLogs      ActivityLog[]
+}
+
+model Doctor {
+  id             String   @id @default(uuid())
+  userId         String   @unique
+  specialty      String?
+  licenseNumber  String?
+  hospital       String?
+  department     String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  user            User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  careJourneys    CareJourney[]
+  appointments    Appointment[]
+  testOrders      TestOrder[]
+  priorAuthorizations PriorAuthorization[]
+}
+
+model DiagnosticDepartment {
+  id          String   @id @default(uuid())
+  name        String   @unique
+  code        String   @unique
+  description String?
+  location    String?
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  staff       DiagnosticStaff[]
+  testOrders  TestOrder[]
+  reports     Report[]
+}
+
+model DiagnosticStaff {
+  id           String   @id @default(uuid())
+  userId       String   @unique
+  departmentId String
+  title        String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  user       User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+  department DiagnosticDepartment @relation(fields: [departmentId], references: [id])
+}
+
+model InsuranceProvider {
+  id        String   @id @default(uuid())
+  name      String   @unique
+  code      String   @unique
+  phone     String?
+  email     String?
+  website   String?
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  patientInsurance    PatientInsurance[]
+  priorAuthorizations PriorAuthorization[]
+  payerStaff          PayerStaff[]
+}
+
+model PayerStaff {
+  id                  String   @id @default(uuid())
+  userId              String   @unique
+  insuranceProviderId String
+  title               String?
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+
+  user              User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  insuranceProvider InsuranceProvider @relation(fields: [insuranceProviderId], references: [id])
+}
+
+model PatientInsurance {
+  id                  String   @id @default(uuid())
+  patientId           String
+  insuranceProviderId String
+  policyNumber        String
+  groupNumber         String?
+  isPrimary           Boolean  @default(true)
+  effectiveDate       DateTime?
+  expiryDate          DateTime?
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+
+  patient           Patient           @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  insuranceProvider InsuranceProvider @relation(fields: [insuranceProviderId], references: [id])
+
+  @@unique([patientId, insuranceProviderId])
+}
+
+model CareJourney {
+  id          String   @id @default(uuid())
+  patientId   String
+  doctorId    String
+  title       String
+  description String?
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  patient            Patient             @relation(fields: [patientId], references: [id])
+  doctor             Doctor              @relation(fields: [doctorId], references: [id])
+  steps              CareJourneyStepStatus[]
+  appointments       Appointment[]
+  testOrders         TestOrder[]
+  diagnosticSessions DiagnosticSession[]
+  priorAuthorizations PriorAuthorization[]
+  activityLogs       ActivityLog[]
+}
+
+model CareJourneyStepStatus {
+  id            String          @id @default(uuid())
+  careJourneyId String
+  step          CareJourneyStep
+  status        StepStatus      @default(PENDING)
+  completedAt   DateTime?
+  notes         String?
+  createdAt     DateTime        @default(now())
+  updatedAt     DateTime        @updatedAt
+
+  careJourney CareJourney @relation(fields: [careJourneyId], references: [id], onDelete: Cascade)
+
+  @@unique([careJourneyId, step])
+}
+
+model Appointment {
+  id            String   @id @default(uuid())
+  patientId     String
+  doctorId      String
+  careJourneyId String?
+  scheduledAt   DateTime
+  duration      Int      @default(30)
+  type          String
+  status        String   @default("SCHEDULED")
+  notes         String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  patient     Patient      @relation(fields: [patientId], references: [id])
+  doctor      Doctor       @relation(fields: [doctorId], references: [id])
+  careJourney CareJourney? @relation(fields: [careJourneyId], references: [id])
+}
+
+model TestOrder {
+  id            String          @id @default(uuid())
+  careJourneyId String
+  patientId     String
+  doctorId      String
+  departmentId  String
+  sessionId     String?
+  testName      String
+  testCode      String?
+  status        TestOrderStatus @default(PENDING)
+  scheduledDate DateTime?
+  completedAt   DateTime?
+  notes         String?
+  createdAt     DateTime        @default(now())
+  updatedAt     DateTime        @updatedAt
+
+  careJourney CareJourney          @relation(fields: [careJourneyId], references: [id])
+  patient     Patient              @relation(fields: [patientId], references: [id])
+  doctor      Doctor               @relation(fields: [doctorId], references: [id])
+  department  DiagnosticDepartment @relation(fields: [departmentId], references: [id])
+  session     DiagnosticSession?   @relation(fields: [sessionId], references: [id])
+  report      Report?
+}
+
+model DiagnosticSession {
+  id            String   @id @default(uuid())
+  careJourneyId String
+  patientId     String
+  isActive      Boolean  @default(true)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  careJourney CareJourney   @relation(fields: [careJourneyId], references: [id])
+  patient     Patient       @relation(fields: [patientId], references: [id])
+  testOrders  TestOrder[]
+  qrSession   QRCodeSession?
+}
+
+model QRCodeSession {
+  id        String   @id @default(uuid())
+  sessionId String   @unique
+  token     String   @unique @default(uuid())
+  expiresAt DateTime
+  isUsed    Boolean  @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  diagnosticSession DiagnosticSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+}
+
+model Report {
+  id             String       @id @default(uuid())
+  testOrderId    String       @unique
+  patientId      String
+  departmentId   String
+  fileName       String
+  filePath       String
+  fileType       String
+  fileSize       Int
+  status         ReportStatus @default(UPLOADED)
+  doctorReviewed Boolean      @default(false)
+  reviewedAt     DateTime?
+  reviewedBy     String?
+  uploadedAt     DateTime     @default(now())
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  testOrder  TestOrder          @relation(fields: [testOrderId], references: [id])
+  patient    Patient            @relation(fields: [patientId], references: [id])
+  department DiagnosticDepartment @relation(fields: [departmentId], references: [id])
+  summary    ReportSummary?
+}
+
+model ReportSummary {
+  id                   String   @id @default(uuid())
+  reportId             String   @unique
+  keyFindings          String[]
+  abnormalValues       String[]
+  observations         String[]
+  clinicalSignificance String
+  questionsForReview   String[]
+  rawResponse          Json?
+  provider             String   @default("mock")
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+
+  report Report @relation(fields: [reportId], references: [id], onDelete: Cascade)
+}
+
+model PriorAuthorization {
+  id                  String          @id @default(uuid())
+  authorizationNumber String          @unique
+  patientId           String
+  doctorId            String
+  careJourneyId       String?
+  insuranceProviderId String
+  procedure           String
+  status              PriorAuthStatus @default(DRAFT)
+  priority            Priority        @default(NORMAL)
+  clinicalNotes       String?
+  medicalNecessity    String?
+  clinicalSummary     String?
+  submittedAt         DateTime?
+  decidedAt           DateTime?
+  decisionNotes       String?
+  createdAt           DateTime        @default(now())
+  updatedAt           DateTime        @updatedAt
+
+  patient           Patient              @relation(fields: [patientId], references: [id])
+  doctor            Doctor               @relation(fields: [doctorId], references: [id])
+  careJourney       CareJourney?         @relation(fields: [careJourneyId], references: [id])
+  insuranceProvider InsuranceProvider    @relation(fields: [insuranceProviderId], references: [id])
+  documents         AuthorizationDocument[]
+  activityLogs      ActivityLog[]
+}
+
+model AuthorizationDocument {
+  id                   String   @id @default(uuid())
+  priorAuthorizationId String
+  name                 String
+  filePath             String?
+  documentType         String
+  isRequired           Boolean  @default(false)
+  isProvided           Boolean  @default(false)
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+
+  priorAuthorization PriorAuthorization @relation(fields: [priorAuthorizationId], references: [id], onDelete: Cascade)
+}
+
+model Notification {
+  id        String           @id @default(uuid())
+  userId    String
+  type      NotificationType
+  title     String
+  message   String
+  link      String?
+  isRead    Boolean          @default(false)
+  readAt    DateTime?
+  createdAt DateTime         @default(now())
+  updatedAt DateTime         @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model ActivityLog {
+  id                   String       @id @default(uuid())
+  patientId            String?
+  careJourneyId        String?
+  priorAuthorizationId String?
+  actorId              String?
+  type                 ActivityType
+  title                String
+  description          String?
+  metadata             Json?
+  createdAt            DateTime     @default(now())
+
+  patient            Patient?            @relation(fields: [patientId], references: [id])
+  careJourney        CareJourney?        @relation(fields: [careJourneyId], references: [id])
+  priorAuthorization PriorAuthorization? @relation(fields: [priorAuthorizationId], references: [id])
+  actor              User?               @relation("ActivityActor", fields: [actorId], references: [id])
+}

@@ -1,0 +1,52 @@
+{
+
+  "name": "caregate",
+
+  "version": "0.1.0",
+
+  "private": true,
+
+  "description": "CareGate — AI-powered healthcare coordination platform",
+
+  "workspaces": [
+
+    "client",
+
+    "shared"
+
+  ],
+
+  "scripts": {
+
+    "dev": "concurrently \"npm run dev:server\" \"npm run dev:client\"",
+
+    "dev:client": "npm run dev --workspace=client",
+
+    "dev:server": "cd server && python -m uvicorn main:app --reload --host 0.0.0.0 --port 8001",
+
+    "build": "npm run build --workspace=shared && npm run build --workspace=client",
+
+    "db:init": "cd server && python -m app.db.init_db",
+
+    "db:migrate": "cd server && alembic upgrade head",
+
+    "db:revision": "cd server && alembic revision --autogenerate -m",
+
+    "test:server": "cd server && pytest"
+
+  },
+
+  "devDependencies": {
+
+    "concurrently": "^9.1.2"
+
+  },
+
+  "engines": {
+
+    "node": ">=20.0.0"
+
+  }
+
+}
+

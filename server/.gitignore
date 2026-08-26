@@ -1,0 +1,8 @@
+# Python
+server/.venv/
+server/__pycache__/
+server/**/__pycache__/
+server/*.py[cod]
+server/.pytest_cache/
+server/.mypy_cache/
+server/alembic/versions/*.pyc
