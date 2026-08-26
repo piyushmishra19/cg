@@ -10,6 +10,8 @@ build/
 
 # Environment
 .env
+.env.*
+!.env.example
 .env.local
 .env.*.local
 

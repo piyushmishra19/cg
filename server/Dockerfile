@@ -15,4 +15,5 @@ RUN mkdir -p /app/uploads
 
 EXPOSE 8001
 
-CMD ["sh", "-c", "python -m app.db.init_db && uvicorn main:app --host 0.0.0.0 --port 8001"]
+# Platforms such as Render/Railway set PORT. init_db is additive (no drop).
+CMD ["sh", "-c", "python -m app.db.init_db && uvicorn main:app --host 0.0.0.0 --port ${PORT:-8001}"]
