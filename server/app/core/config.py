@@ -36,7 +36,7 @@ class Settings(BaseSettings):
     JWT_SECRET: str = "change-this-to-a-secure-random-string-in-production"
     JWT_ALGORITHM: str = "HS256"
     JWT_EXPIRATION_MINUTES: int = 60 * 24 * 7  # 7 days
-    CLIENT_URL: str = "http://localhost:5173"
+    CLIENT_URL: str = "https://cg-rz7z.onrender.com"
     CORS_ORIGINS: str = ""
     APP_NAME: str = "CareGate API"
     DEBUG: bool = True
